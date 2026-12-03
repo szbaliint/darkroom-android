@@ -1,0 +1,27 @@
+# When a new darkroom.apk and BUILD number are pushed, publish them as release build-<BUILD>.
+# The Darkroom app checks this repo's latest release and offers the update.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["darkroom.apk", "BUILD"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish build-<n>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(tr -dc '0-9' < BUILD)
+          [ -n "$n" ] || { echo "::error::BUILD is empty"; exit 1; }
+          if gh release view "build-$n" >/dev/null 2>&1; then echo "build-$n already released"; exit 0; fi
+          gh release create "build-$n" darkroom.apk --target "$GITHUB_SHA" --title "Darkroom build $n" --latest \
+            --notes "Install darkroom.apk on the phone; it updates the installed app in place."
